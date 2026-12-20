@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"net/http"
-	"strings"
 
 	"vyshmarket/internal/domain"
 	"vyshmarket/internal/httpapi"
@@ -41,12 +40,11 @@ func (s handler) create(w http.ResponseWriter, r *http.Request) {
 	if !httpapi.Decode(w, r, &request) {
 		return
 	}
-	request.Description = strings.TrimSpace(request.Description)
-	if !request.Amount.Valid() || request.Description == "" || len(request.Description) > 1000 {
-		httpapi.Error(w, http.StatusBadRequest, "positive amount and description (1–1000 bytes) required")
+	order, err := s.service.Create(r.Context(), userID, request.Amount, request.Description)
+	if errors.Is(err, domain.ErrInvalidAmount) || errors.Is(err, ErrInvalidDescription) {
+		httpapi.Error(w, http.StatusBadRequest, err.Error())
 		return
 	}
-	order, err := s.service.Create(r.Context(), userID, request.Amount, request.Description)
 	if err != nil {
 		httpapi.InternalError(w, err)
 		return

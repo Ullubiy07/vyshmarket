@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"strings"
 	"time"
 
 	"vyshmarket/internal/broker"
@@ -37,13 +38,23 @@ type Order struct {
 	CreatedAt   time.Time          `json:"created_at"`
 }
 
-var ErrOrderNotFound = errors.New("order not found")
+var (
+	ErrOrderNotFound      = errors.New("order not found")
+	ErrInvalidDescription = errors.New("description (1–1000 bytes) required")
+)
 
 type Store struct {
 	DB *sql.DB
 }
 
 func (s Store) Create(ctx context.Context, userID domain.UserID, amount domain.Amount, description string) (Order, error) {
+	if !amount.Valid() {
+		return Order{}, domain.ErrInvalidAmount
+	}
+	description = strings.TrimSpace(description)
+	if description == "" || len(description) > 1000 || strings.ContainsRune(description, 0) {
+		return Order{}, ErrInvalidDescription
+	}
 	order := Order{
 		ID: domain.NewOrderID(), UserID: userID, Amount: amount,
 		Description: description, Status: domain.New,

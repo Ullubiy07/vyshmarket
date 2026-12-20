@@ -3,6 +3,7 @@ package domain
 import (
 	"errors"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/google/uuid"
 )
@@ -11,6 +12,8 @@ type UserID string
 type OrderID string
 type Amount int64
 type OrderStatus string
+
+var ErrInvalidAmount = errors.New("positive integer amount required")
 
 const (
 	New       OrderStatus = "NEW"
@@ -22,7 +25,7 @@ const (
 
 func ParseUserID(value string) (UserID, error) {
 	value = strings.TrimSpace(value)
-	if value == "" || len(value) > 128 {
+	if value == "" || len(value) > 128 || !utf8.ValidString(value) || strings.ContainsRune(value, 0) {
 		return "", errors.New("X-User-ID is required (1–128 bytes)")
 	}
 	return UserID(value), nil

@@ -57,10 +57,6 @@ func (s handler) topUp(w http.ResponseWriter, r *http.Request) {
 	if !httpapi.Decode(w, r, &request) {
 		return
 	}
-	if !request.Amount.Valid() {
-		httpapi.Error(w, http.StatusBadRequest, "positive integer amount required")
-		return
-	}
 	account, err := s.service.TopUp(r.Context(), userID, request.Amount)
 	writeAccount(w, account, err)
 }
@@ -76,6 +72,8 @@ func (s handler) balance(w http.ResponseWriter, r *http.Request) {
 
 func writeAccount(w http.ResponseWriter, account Account, err error) {
 	switch {
+	case errors.Is(err, domain.ErrInvalidAmount):
+		httpapi.Error(w, http.StatusBadRequest, err.Error())
 	case errors.Is(err, ErrAccountNotFound):
 		httpapi.Error(w, http.StatusNotFound, err.Error())
 	case errors.Is(err, ErrBalanceLimit):

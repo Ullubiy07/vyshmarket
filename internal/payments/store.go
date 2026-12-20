@@ -68,6 +68,9 @@ func (s Store) Get(ctx context.Context, userID domain.UserID) (Account, error) {
 }
 
 func (s Store) TopUp(ctx context.Context, userID domain.UserID, amount domain.Amount) (Account, error) {
+	if !amount.Valid() {
+		return Account{}, domain.ErrInvalidAmount
+	}
 	account := Account{UserID: userID}
 	tx, err := s.DB.BeginTx(ctx, nil)
 	if err != nil {

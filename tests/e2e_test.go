@@ -152,6 +152,9 @@ func TestMarketplace(t *testing.T) {
 		api[map[string]string](t, http.MethodPost, "/accounts", user, nil, http.StatusConflict)
 		api[map[string]string](t, http.MethodGet, "/accounts/balance", missing, nil, http.StatusNotFound)
 		api[map[string]string](t, http.MethodPost, "/accounts/top-up", user, map[string]int{"amount": 0}, http.StatusBadRequest)
+		api[map[string]string](t, http.MethodPost, "/accounts/top-up", user, map[string]int{"amount": -50}, http.StatusBadRequest)
+		api[map[string]string](t, http.MethodPost, "/orders", user, map[string]any{"amount": 0, "description": "Order"}, http.StatusBadRequest)
+		api[map[string]string](t, http.MethodPost, "/orders", user, map[string]any{"amount": 100, "description": "bad\x00description"}, http.StatusBadRequest)
 		api[map[string]string](t, http.MethodGet, "/accounts/balance", "", nil, http.StatusBadRequest)
 		api[map[string]string](t, http.MethodDelete, "/accounts", user, nil, http.StatusMethodNotAllowed)
 		api[map[string]string](t, http.MethodGet, "/unknown", user, nil, http.StatusNotFound)
@@ -278,4 +281,84 @@ func TestBrokerRecovery(t *testing.T) {
 	compose(t, "start", "rabbitmq")
 	assertStatus(t, waitOrders(t, user, order.ID)[order.ID], domain.Finished, "")
 	assertBalance(t, user, 25)
+}
+
+func waitForAPI(t *testing.T, path string, user domain.UserID, check func(*http.Response) bool) {
+	t.Helper()
+	deadline := time.Now().Add(30 * time.Second)
+	for time.Now().Before(deadline) {
+		req, err := http.NewRequest(http.MethodGet, env("BASE_URL", "http://localhost:8080")+path, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		req.Header.Set("X-User-ID", string(user))
+		resp, err := client.Do(req)
+		if err == nil {
+			ready := resp.StatusCode == http.StatusOK && check(resp)
+			resp.Body.Close()
+			if ready {
+				return
+			}
+		}
+		time.Sleep(200 * time.Millisecond)
+	}
+	t.Fatalf("API did not recover: %s", path)
+}
+
+func waitForQueue(t *testing.T, queue string) {
+	t.Helper()
+	deadline := time.Now().Add(30 * time.Second)
+	for time.Now().Before(deadline) {
+		result := request[struct {
+			Ready int `json:"messages_ready"`
+		}](t, http.MethodGet, env("RABBIT_URL", "http://localhost:15672")+"/api/queues/%2F/"+queue,
+			map[string]string{"Authorization": "Basic " + base64.StdEncoding.EncodeToString([]byte("market:market"))}, nil, http.StatusOK)
+		if result.Ready > 0 {
+			return
+		}
+		time.Sleep(200 * time.Millisecond)
+	}
+	t.Fatalf("queue %s has no waiting deliveries", queue)
+}
+
+func TestServiceRecovery(t *testing.T) {
+	if os.Getenv("VYSHMARKET_RECOVERY") != "1" {
+		t.Skip("set VYSHMARKET_RECOVERY=1 to stop and restart the local services")
+	}
+	user := domain.UserID("service-recovery-" + uuid.NewString())
+	api[payments.Account](t, http.MethodPost, "/accounts", user, nil, http.StatusCreated)
+	api[payments.Account](t, http.MethodPost, "/accounts/top-up", user, map[string]int{"amount": 200}, http.StatusOK)
+
+	t.Cleanup(func() { compose(t, "start", "payments", "orders", "rabbitmq") })
+	compose(t, "stop", "payments")
+	api[map[string]string](t, http.MethodGet, "/accounts/balance", user, nil, http.StatusBadGateway)
+	order := createOrder(t, user, 75)
+	assertStatus(t, api[orders.Order](t, http.MethodGet, "/orders/"+string(order.ID), user, nil, http.StatusOK), domain.New, "")
+	waitForQueue(t, events.PaymentRequests)
+
+	// The request is already in RabbitMQ. Payments can finish it while Orders is stopped.
+	compose(t, "stop", "orders")
+	compose(t, "start", "payments")
+	waitForAPI(t, "/accounts/balance", user, func(resp *http.Response) bool {
+		var account payments.Account
+		return json.NewDecoder(resp.Body).Decode(&account) == nil && account.Balance == 125
+	})
+	waitForQueue(t, events.PaymentResults)
+	compose(t, "restart", "rabbitmq")
+	compose(t, "start", "orders")
+	waitForAPI(t, "/orders", user, func(*http.Response) bool { return true })
+	assertStatus(t, waitOrders(t, user, order.ID)[order.ID], domain.Finished, "")
+
+	// Replay after restarting the service that originally processed the payment.
+	compose(t, "restart", "payments")
+	waitForAPI(t, "/accounts/balance", user, func(resp *http.Response) bool {
+		var account payments.Account
+		return json.NewDecoder(resp.Body).Decode(&account) == nil && account.Balance == 125
+	})
+	publish(t, events.PaymentRequests, order.ID, events.PaymentRequest{
+		OrderID: order.ID, UserID: user, Amount: 75,
+	})
+	barrier := createOrder(t, user, 1)
+	assertStatus(t, waitOrders(t, user, barrier.ID)[barrier.ID], domain.Finished, "")
+	assertBalance(t, user, 124)
 }

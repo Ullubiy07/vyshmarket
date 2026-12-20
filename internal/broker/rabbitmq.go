@@ -110,7 +110,7 @@ func consumeSession(ctx context.Context, url, queue string, handle func(context.
 	if err != nil {
 		return err
 	}
-	defer conn.CloseDeadline(time.Now().Add(2 * time.Second))
+	defer func() { _ = conn.CloseDeadline(time.Now().Add(2 * time.Second)) }()
 	if err := ch.Qos(1, 0, false); err != nil {
 		return err
 	}
