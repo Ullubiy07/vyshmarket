@@ -1,0 +1,434 @@
+{
+  "info": {
+    "name": "VyshMarket",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "description": "Run in order with 300 ms delay. Amounts in kopecks."
+  },
+  "variable": [
+    {
+      "key": "base_url",
+      "value": "http://localhost:8080"
+    },
+    {
+      "key": "user_id",
+      "value": "demo"
+    },
+    {
+      "key": "missing_user",
+      "value": "missing-demo"
+    },
+    {
+      "key": "order_id",
+      "value": ""
+    },
+    {
+      "key": "failed_order_id",
+      "value": ""
+    },
+    {
+      "key": "missing_order_id",
+      "value": ""
+    }
+  ],
+  "item": [
+    {
+      "name": "Create Account",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "X-User-ID",
+            "value": "{{user_id}}"
+          }
+        ],
+        "url": "{{base_url}}/accounts"
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.collectionVariables.set(\"user_id\", \"demo-\" + pm.variables.replaceIn(\"{{$guid}}\"));",
+              "pm.collectionVariables.set(\"missing_user\", \"missing-\" + pm.variables.replaceIn(\"{{$guid}}\"));"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 201\", () => pm.response.to.have.status(201));",
+              "pm.test(\"Balance is zero\", () => pm.expect(pm.response.json().balance).to.eql(0));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Top Up",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "X-User-ID",
+            "value": "{{user_id}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{base_url}}/accounts/top-up",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"amount\": 10000\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"Balance 10000\", () => pm.expect(pm.response.json().balance).to.eql(10000));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Create Order",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "X-User-ID",
+            "value": "{{user_id}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{base_url}}/orders",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"amount\": 3500,\n  \"description\": \"Блокнот ВышМаркет\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 201\", () => pm.response.to.have.status(201));",
+              "const order = pm.response.json();",
+              "pm.test(\"NEW\", () => pm.expect(order.status).to.eql(\"NEW\"));",
+              "pm.collectionVariables.set(\"order_id\", order.id);",
+              "pm.collectionVariables.unset(\"poll_attempts\");"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Paid Order Status",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "X-User-ID",
+            "value": "{{user_id}}"
+          }
+        ],
+        "url": "{{base_url}}/orders/{{order_id}}"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "const order = pm.response.json();",
+              "if (order.status === \"NEW\") {",
+              "    const attempts = Number(pm.collectionVariables.get(\"poll_attempts\") || 0) + 1;",
+              "    pm.collectionVariables.set(\"poll_attempts\", attempts);",
+              "    if (attempts < 30) { pm.execution.setNextRequest(pm.info.requestName); }",
+              "    else { pm.test(\"Payment completed\", () => pm.expect.fail(\"timeout\")); }",
+              "} else {",
+              "    pm.collectionVariables.unset(\"poll_attempts\");",
+              "    pm.test(\"Status FINISHED\", () => pm.expect(order.status).to.eql(\"FINISHED\"));",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Balance",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "X-User-ID",
+            "value": "{{user_id}}"
+          }
+        ],
+        "url": "{{base_url}}/accounts/balance"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"Balance 6500\", () => pm.expect(pm.response.json().balance).to.eql(6500));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Create Expensive Order",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "X-User-ID",
+            "value": "{{user_id}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{base_url}}/orders",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"amount\": 7000,\n  \"description\": \"Худи\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 201\", () => pm.response.to.have.status(201));",
+              "const order = pm.response.json();",
+              "pm.test(\"NEW\", () => pm.expect(order.status).to.eql(\"NEW\"));",
+              "pm.collectionVariables.set(\"failed_order_id\", order.id);",
+              "pm.collectionVariables.unset(\"poll_attempts\");"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Insufficient Funds Status",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "X-User-ID",
+            "value": "{{user_id}}"
+          }
+        ],
+        "url": "{{base_url}}/orders/{{failed_order_id}}"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "const order = pm.response.json();",
+              "if (order.status === \"NEW\") {",
+              "    const attempts = Number(pm.collectionVariables.get(\"poll_attempts\") || 0) + 1;",
+              "    pm.collectionVariables.set(\"poll_attempts\", attempts);",
+              "    if (attempts < 30) { pm.execution.setNextRequest(pm.info.requestName); }",
+              "    else { pm.test(\"Payment completed\", () => pm.expect.fail(\"timeout\")); }",
+              "} else {",
+              "    pm.collectionVariables.unset(\"poll_attempts\");",
+              "    pm.test(\"Status CANCELLED\", () => pm.expect(order.status).to.eql(\"CANCELLED\"));",
+              "    pm.test(\"Reason\", () => pm.expect(order.reason).to.eql(\"insufficient_funds\"));",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Create Order Without Account",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "X-User-ID",
+            "value": "{{missing_user}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{base_url}}/orders",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"amount\": 100,\n  \"description\": \"Наклейка\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 201\", () => pm.response.to.have.status(201));",
+              "const order = pm.response.json();",
+              "pm.test(\"NEW\", () => pm.expect(order.status).to.eql(\"NEW\"));",
+              "pm.collectionVariables.set(\"missing_order_id\", order.id);",
+              "pm.collectionVariables.unset(\"poll_attempts\");"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Missing Account Status",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "X-User-ID",
+            "value": "{{missing_user}}"
+          }
+        ],
+        "url": "{{base_url}}/orders/{{missing_order_id}}"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "const order = pm.response.json();",
+              "if (order.status === \"NEW\") {",
+              "    const attempts = Number(pm.collectionVariables.get(\"poll_attempts\") || 0) + 1;",
+              "    pm.collectionVariables.set(\"poll_attempts\", attempts);",
+              "    if (attempts < 30) { pm.execution.setNextRequest(pm.info.requestName); }",
+              "    else { pm.test(\"Payment completed\", () => pm.expect.fail(\"timeout\")); }",
+              "} else {",
+              "    pm.collectionVariables.unset(\"poll_attempts\");",
+              "    pm.test(\"Status CANCELLED\", () => pm.expect(order.status).to.eql(\"CANCELLED\"));",
+              "    pm.test(\"Reason\", () => pm.expect(order.reason).to.eql(\"account_not_found\"));",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "List Orders",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "X-User-ID",
+            "value": "{{user_id}}"
+          }
+        ],
+        "url": "{{base_url}}/orders"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"Two own orders\", () => pm.expect(pm.response.json()).to.have.lengthOf(2));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Final Balance",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "X-User-ID",
+            "value": "{{user_id}}"
+          }
+        ],
+        "url": "{{base_url}}/accounts/balance"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"Balance unchanged\", () => pm.expect(pm.response.json().balance).to.eql(6500));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Other User Order",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "X-User-ID",
+            "value": "{{missing_user}}"
+          }
+        ],
+        "url": "{{base_url}}/orders/{{order_id}}"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 404\", () => pm.response.to.have.status(404));"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}
