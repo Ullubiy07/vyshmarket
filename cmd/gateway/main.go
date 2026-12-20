@@ -10,6 +10,7 @@ import (
 
 	"vyshmarket/internal/app"
 	"vyshmarket/internal/httpapi"
+	"vyshmarket/internal/web"
 )
 
 func proxy(address string) (*httputil.ReverseProxy, error) {
@@ -51,6 +52,7 @@ func run() error {
 	mux.Handle("/orders/", orders)
 	mux.Handle("/accounts", payments)
 	mux.Handle("/accounts/", payments)
+	web.Register(mux)
 	mux.HandleFunc("/", httpapi.NotFound)
 	return app.Run(ctx, mux)
 }

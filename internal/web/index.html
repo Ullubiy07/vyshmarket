@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#172b49">
+  <title>ВышМаркет</title>
+  <link rel="stylesheet" href="/assets/styles.css">
+  <script src="/assets/app.js" defer></script>
+</head>
+<body>
+  <header class="header">
+    <div class="shell header-inner">
+      <a class="brand" href="/" aria-label="ВышМаркет, главная">
+        <span class="brand-mark" aria-hidden="true">ВМ</span>
+        <span>ВышМаркет</span>
+      </a>
+      <form class="user-form" id="user-form">
+        <label for="user-id">Пользователь</label>
+        <div class="user-controls">
+          <input id="user-id" name="user_id" type="text" required maxlength="128" spellcheck="false" autocomplete="off" placeholder="student-01">
+          <button type="submit" class="button button-outline" id="switch-user">Открыть</button>
+        </div>
+      </form>
+    </div>
+  </header>
+
+  <main class="shell">
+    <section class="page-heading" aria-labelledby="page-title">
+      <div>
+        <h1 id="page-title">Личный кабинет</h1>
+        <p>Ваш счёт и заказы</p>
+      </div>
+      <div class="live" id="connection"><span class="live-dot"></span><span id="connection-text">Загрузка</span></div>
+    </section>
+
+    <div class="dashboard">
+      <section class="wallet card" aria-labelledby="wallet-title">
+        <div class="wallet-summary">
+          <h2 id="wallet-title">Баланс счёта</h2>
+          <div class="balance" id="balance">—</div>
+          <p id="account-status" class="wallet-caption">Загружаем состояние счёта</p>
+          <button id="create-account" class="button button-light" type="button" hidden>Создать счёт</button>
+        </div>
+        <form class="topup" id="topup-form">
+          <h3>Пополнить счёт</h3>
+          <label for="topup-amount">Сумма, ₽</label>
+          <div class="input-action">
+            <input id="topup-amount" type="text" inputmode="decimal" placeholder="1 000,00" required maxlength="20" disabled>
+            <button type="submit" class="button button-primary" id="topup-submit" disabled>Пополнить</button>
+          </div>
+        </form>
+      </section>
+
+      <section class="card checkout" aria-labelledby="order-title">
+        <h2 id="order-title">Новый заказ</h2>
+        <form id="order-form">
+          <label for="description">Описание</label>
+          <input id="description" type="text" placeholder="Например, блокнот ВышМаркет" required maxlength="1000" autocomplete="off">
+          <label for="order-amount">Стоимость, ₽</label>
+          <input id="order-amount" type="text" inputmode="decimal" placeholder="350,00" required maxlength="20">
+          <button type="submit" class="button button-primary full" id="order-submit">Оформить заказ</button>
+        </form>
+        <p class="note">Оплата выполняется автоматически после создания заказа.</p>
+      </section>
+    </div>
+
+    <div id="notice" class="notice" role="status" aria-live="polite" hidden></div>
+
+    <section class="card history" aria-labelledby="history-title">
+      <div class="history-heading">
+        <div>
+          <h2 id="history-title">Мои заказы</h2>
+          <p id="orders-summary">Загрузка заказов…</p>
+        </div>
+        <button id="refresh" class="button button-secondary" type="button">
+          <span aria-hidden="true" class="refresh-symbol">↻</span> Обновить
+        </button>
+      </div>
+      <div id="orders-error" class="orders-error" hidden role="status"></div>
+      <div id="orders-empty" class="empty" hidden>
+        <div class="empty-icon" aria-hidden="true"><span></span><span></span><span></span></div>
+        <h3>Пока нет заказов</h3>
+        <p>Оформите первый заказ, чтобы увидеть его здесь.</p>
+      </div>
+      <div class="table-wrap" id="orders-table" hidden>
+        <table>
+          <thead>
+            <tr>
+              <th scope="col">Заказ</th>
+              <th scope="col">Дата</th>
+              <th scope="col">Сумма</th>
+              <th scope="col">Статус</th>
+              <th scope="col"><span class="sr-only">Действия</span></th>
+            </tr>
+          </thead>
+          <tbody id="order-rows"></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <dialog id="order-dialog" aria-labelledby="detail-title">
+    <div class="dialog-heading">
+      <h2 id="detail-title">Заказ</h2>
+      <form method="dialog"><button class="close-button" aria-label="Закрыть">×</button></form>
+    </div>
+    <div id="order-detail"></div>
+  </dialog>
+</body>
+</html>
