@@ -31,7 +31,6 @@ func connect(url, queue string) (*amqp.Connection, *amqp.Channel, error) {
 	return conn, ch, nil
 }
 
-// Publisher is used by one outbox worker. A new connection is opened after a failure.
 type Publisher struct {
 	url     string
 	queue   string
@@ -92,7 +91,6 @@ func (p *Publisher) Publish(ctx context.Context, id string, body []byte) error {
 	return err
 }
 
-// Consume acknowledges a delivery only after the receiving service commits its work.
 func Consume(ctx context.Context, url, queue string, handle func(context.Context, []byte) error) {
 	for ctx.Err() == nil {
 		if err := consumeSession(ctx, url, queue, handle); err != nil && ctx.Err() == nil {
@@ -131,7 +129,6 @@ func consumeSession(ctx context.Context, url, queue string, handle func(context.
 				return err
 			}
 		default:
-			// Closing the channel also requeues any unacknowledged delivery.
 			_ = delivery.Nack(false, true)
 			return err
 		}

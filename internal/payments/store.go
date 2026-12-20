@@ -77,7 +77,6 @@ func (s Store) TopUp(ctx context.Context, userID domain.UserID, amount domain.Am
 		return Account{}, err
 	}
 	defer tx.Rollback()
-	// The same account row is locked during both credits and debits.
 	err = tx.QueryRowContext(ctx, "SELECT balance FROM accounts WHERE user_id = $1 FOR UPDATE", userID).Scan(&account.Balance)
 	if errors.Is(err, sql.ErrNoRows) {
 		return Account{}, ErrAccountNotFound
@@ -106,7 +105,6 @@ func (s Store) Receive(ctx context.Context, payload []byte) error {
 	if err != nil || userErr != nil || !request.Amount.Valid() {
 		return broker.ErrInvalidMessage
 	}
-	// The order ID is the business idempotency key, independent of delivery count.
 	_, err = s.DB.ExecContext(ctx, `
 		INSERT INTO inbox (order_id, user_id, amount) VALUES ($1, $2, $3)
 		ON CONFLICT (order_id) DO NOTHING

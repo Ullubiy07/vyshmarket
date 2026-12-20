@@ -176,7 +176,6 @@ func TestMarketplace(t *testing.T) {
 				OrderID: order.ID, UserID: user, Amount: 400,
 			})
 		}
-		// The next order in the same queue acts as a barrier.
 		barrier := createOrder(t, user, 100)
 		assertStatus(t, waitOrders(t, user, barrier.ID)[barrier.ID], domain.Finished, "")
 		assertBalance(t, user, 500)
@@ -336,7 +335,6 @@ func TestServiceRecovery(t *testing.T) {
 	assertStatus(t, api[orders.Order](t, http.MethodGet, "/orders/"+string(order.ID), user, nil, http.StatusOK), domain.New, "")
 	waitForQueue(t, events.PaymentRequests)
 
-	// The request is already in RabbitMQ. Payments can finish it while Orders is stopped.
 	compose(t, "stop", "orders")
 	compose(t, "start", "payments")
 	waitForAPI(t, "/accounts/balance", user, func(resp *http.Response) bool {
@@ -349,7 +347,6 @@ func TestServiceRecovery(t *testing.T) {
 	waitForAPI(t, "/orders", user, func(*http.Response) bool { return true })
 	assertStatus(t, waitOrders(t, user, order.ID)[order.ID], domain.Finished, "")
 
-	// Replay after restarting the service that originally processed the payment.
 	compose(t, "restart", "payments")
 	waitForAPI(t, "/accounts/balance", user, func(resp *http.Response) bool {
 		var account payments.Account

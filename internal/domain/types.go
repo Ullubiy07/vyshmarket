@@ -26,7 +26,7 @@ const (
 func ParseUserID(value string) (UserID, error) {
 	value = strings.TrimSpace(value)
 	if value == "" || len(value) > 128 || !utf8.ValidString(value) || strings.ContainsRune(value, 0) {
-		return "", errors.New("X-User-ID is required (1–128 bytes)")
+		return "", errors.New("X-User-ID is required (1-128 bytes)")
 	}
 	return UserID(value), nil
 }

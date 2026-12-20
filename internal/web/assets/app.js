@@ -95,7 +95,7 @@ function notice(message, isError = false) {
 
 function renderAccount(target) {
     const account = target.account;
-    $("balance").textContent = account ? formatMoney(account.balance) : "—";
+    $("balance").textContent = account ? formatMoney(account.balance) : "-";
     let caption = "Загружаем состояние счёта";
     if (account) caption = `Счёт пользователя ${target.userId}`;
     if (account === null) caption = "Откройте счёт, чтобы пополнять баланс и оплачивать заказы.";
@@ -225,9 +225,7 @@ function switchUser(userId) {
     notice("");
     try {
         localStorage.setItem("vyshmarket-user", userId);
-    } catch {
-        // The dashboard also works when browser storage is disabled.
-    }
+    } catch {}
     renderAccount(session);
     renderOrders(session);
     renderConnection(session);
@@ -348,9 +346,7 @@ let initialUser = "demo";
 try {
     const stored = localStorage.getItem("vyshmarket-user");
     if (stored && /^[\x20-\x7e]{1,128}$/.test(stored)) initialUser = stored;
-} catch {
-    // A session can still be selected without browser storage.
-}
+} catch {}
 switchUser(initialUser);
 setInterval(() => {
     if (!session.busy && !document.hidden) refresh();

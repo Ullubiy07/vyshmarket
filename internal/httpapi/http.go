@@ -37,7 +37,6 @@ func UserID(w http.ResponseWriter, r *http.Request) (domain.UserID, bool) {
 	return id, true
 }
 
-// Methods keeps validation and the method-not-allowed response consistent across APIs.
 func Methods(routes map[string]http.HandlerFunc) http.HandlerFunc {
 	allowed := make([]string, 0, len(routes))
 	for method := range routes {

@@ -40,7 +40,7 @@ type Order struct {
 
 var (
 	ErrOrderNotFound      = errors.New("order not found")
-	ErrInvalidDescription = errors.New("description (1–1000 bytes) required")
+	ErrInvalidDescription = errors.New("description (1-1000 bytes) required")
 )
 
 type Store struct {
@@ -129,7 +129,6 @@ func (s Store) ApplyResult(ctx context.Context, payload []byte) error {
 		(result.Status != domain.Finished && result.Status != domain.Cancelled) {
 		return broker.ErrInvalidMessage
 	}
-	// A terminal status cannot be overwritten by a duplicate delivery.
 	_, err = s.DB.ExecContext(ctx, `
 		UPDATE orders SET status = $1, reason = $2
 		WHERE id = $3 AND user_id = $4 AND status = 'NEW'

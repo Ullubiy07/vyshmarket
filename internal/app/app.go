@@ -39,7 +39,6 @@ func OpenDB(ctx context.Context, schema string) (*sql.DB, error) {
 		db.Close()
 		return nil, err
 	}
-	// The lock avoids concurrent schema creation when starting several workers.
 	tx, err := db.BeginTx(startup, nil)
 	if err == nil {
 		defer tx.Rollback()
